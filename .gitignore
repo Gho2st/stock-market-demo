@@ -1,0 +1,17 @@
+# SQLite
+*.db
+*.db-shm
+*.db-wal
+
+server
+*.exe
+*.out
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Logs
+*.log

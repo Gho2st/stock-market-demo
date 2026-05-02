@@ -1,0 +1,76 @@
+services:
+
+  # Shared database for all app instances.
+  # Using Postgres instead of SQLite because multiple instances need a
+  # single source of truth, and Postgres supports real row-level locking
+  # (SELECT ... FOR UPDATE) required by the buy/sell transaction logic.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: stock
+    # pg_isready polls until the database is actually accepting connections.
+    # App instances won't start until this check passes (see depends_on below).
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d stock"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+    # Named volume keeps data intact across container restarts.
+    # Use "docker compose down -v" to wipe it for a clean slate.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # First app instance. Starts after Postgres is healthy and runs AutoMigrate,
+  # creating the tables if they don't exist yet.
+  app1:
+    image: stock-market
+    environment:
+      DB_DRIVER: postgres
+      DB_DSN: "host=postgres user=app password=app dbname=stock port=5432 sslmode=disable"
+      PORT: "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: on-failure
+
+  # Second app instance — identical to app1, provides high availability.
+  # Waits for app1 to start so that AutoMigrate has already run by the time
+  # app2 connects. Without this, both instances race to CREATE TABLE and
+  # one of them fails with a duplicate key error.
+  app2:
+    image: stock-market
+    environment:
+      DB_DRIVER: postgres
+      DB_DSN: "host=postgres user=app password=app dbname=stock port=5432 sslmode=disable"
+      PORT: "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      app1:
+        condition: service_started
+    restart: on-failure
+
+  # Load balancer. Distributes incoming traffic between app1 and app2
+  # using round-robin. Configured to retry failed requests on the other
+  # instance, so a dying replica is transparent to the client.
+  #
+  # Must start after both app instances because nginx resolves upstream
+  # hostnames (app1, app2) once at startup — if either is missing from
+  # Docker's internal DNS at that moment, nginx exits with "host not found".
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8080:8080"   # exposes the service on the host machine
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro   # ro = read-only, nginx doesn't need to write
+    depends_on:
+      app1:
+        condition: service_started
+      app2:
+        condition: service_started
+    restart: on-failure
+
+volumes:
+  pgdata:  # persistent storage for Postgres data, managed by Docker
