@@ -178,22 +178,6 @@ The concurrency test (`TestBuy_Concurrent_NoOversell`) verifies the transactiona
 
 ---
 
-## Project Structure
-.
-├── main.go                          # entrypoint, wiring, DB driver selection
-├── internal/
-│   ├── handler/handler.go           # HTTP handlers (Gin)
-│   ├── repository/
-│   │   ├── repository.go            # transactional business logic
-│   │   └── repository_test.go       # unit tests
-│   └── model/models.go              # GORM models
-├── Dockerfile                       # multi-stage build, ~30 MB final image
-├── docker-compose.yml               # postgres + 2x app + nginx
-├── nginx.conf                       # round-robin LB with retry on failure
-└── README.md
-
----
-
 ## Configuration
 
 The application reads configuration from environment variables (and a `--port` flag):

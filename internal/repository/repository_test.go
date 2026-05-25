@@ -25,7 +25,6 @@ func newTestRepo(t *testing.T) *Repository {
 	repo, err := NewRepository(db)
 	require.NoError(t, err)
 
-	// Czyścimy tabele (pamięć współdzielona między testami w pakiecie).
 	require.NoError(t, db.Exec("DELETE FROM bank_stocks").Error)
 	require.NoError(t, db.Exec("DELETE FROM wallet_stocks").Error)
 	require.NoError(t, db.Exec("DELETE FROM log_entries").Error)
